@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use Illuminate\Cache\Repository;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class ProductController extends Controller
 {
@@ -12,15 +14,11 @@ class ProductController extends Controller
      */
     public function index()
     {
-        //
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
+        $products = Product::all();
+        return response()->json([
+            'message'=>'get all products successfully!',
+            'products'=>$products
+        ]);
     }
 
     /**
@@ -28,7 +26,22 @@ class ProductController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        $validated = $request->validate([
+            'category_id'=>'required|integer',
+            'name'=>'required|string|max:100',
+            'price'=>'required',
+            'quantity'=>'required',
+            'image'=>'nullable|file|mimes:jpg,png,jpeg,svg,webp|max:2048'
+        ]);
+        if($request->hasFile('image')){
+            $path = $request->file('image')->store('products', 'public');
+            $validated['image']=$path;
+        }
+        $product = Product::create($validated);
+        return response()->json([
+            'message'=>'Created product succeffully!',
+            'product'=>$product
+        ], 201);
     }
 
     /**
@@ -36,15 +49,12 @@ class ProductController extends Controller
      */
     public function show(Product $product)
     {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Product $product)
-    {
-        //
+        if($product){
+            return response()->json([
+                'message'=>'Get product by id success',
+                'product'=>$product
+            ], 200);
+        }
     }
 
     /**
@@ -52,7 +62,29 @@ class ProductController extends Controller
      */
     public function update(Request $request, Product $product)
     {
-        //
+        $validated = $request->validate([
+            'category_id'=>'required|integer',
+            'name'=>'required|string|max:100',
+            'price'=>'required',
+            'quantity'=>'required',
+            'image'=>'nullable|file|mimes:jpg,png,jpeg,svg,webp|max:2048'
+        ]);
+
+        if($request->hasFile('image')){
+            if ($product->image && Storage::disk('public')->exists($product->image)) {
+                Storage::disk('public')->delete($product->image);
+            }
+
+            $validated['image'] = $request->file('image')->store('products', 'public');
+        }else{
+            unset($validated['image']);
+        }
+
+        $product ->update($validated);
+        return response()->json([
+            'message'=>'Updated product succeffully!',
+            'product'=>$product
+        ], 200);
     }
 
     /**
@@ -60,6 +92,11 @@ class ProductController extends Controller
      */
     public function destroy(Product $product)
     {
-        //
+        if ($product->image && Storage::disk('public')->exists($product->image)) {
+            Storage::disk('public')->delete($product->image);
+        }
+
+        $product->delete();
+        return response()->json(['message'=>'Delete product successfull'],200);
     }
 }
